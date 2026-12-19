@@ -98,11 +98,16 @@ final class SurfaceLibrary {
         return UIImage(cgImage:cg)
     }
     private func at(_ h:[Float], _ x:Int, _ y:Int)->Float { h[((y+size)%size)*size + (x+size)%size] }
+    private func byte(_ f:Float)->UInt8 { let v:Float = max(0, min(255, f*255)); return UInt8(v) }
     private func normalMap(_ h:[Float], strength:Float)->UIImage {
         image { x,y in
-            let dx = (at(h,x+1,y)-at(h,x-1,y))*strength, dy = (at(h,x,y+1)-at(h,x,y-1))*strength
-            let l = sqrt(dx*dx+dy*dy+1)
-            return (UInt8(max(0,min(255,(-dx/l*0.5+0.5)*255))), UInt8(max(0,min(255,(-dy/l*0.5+0.5)*255))), UInt8(max(0,min(255,(1/l*0.5+0.5)*255))))
+            let dx:Float = (self.at(h,x+1,y)-self.at(h,x-1,y))*strength
+            let dy:Float = (self.at(h,x,y+1)-self.at(h,x,y-1))*strength
+            let l:Float = (dx*dx+dy*dy+1).squareRoot()
+            let nx:Float = -dx/l*0.5+0.5
+            let ny:Float = -dy/l*0.5+0.5
+            let nz:Float = 1/l*0.5+0.5
+            return (self.byte(nx), self.byte(ny), self.byte(nz))
         }
     }
     private func roughness(_ kind:SurfaceKind, _ h:[Float])->UIImage {
