@@ -54,7 +54,7 @@ extension ArenaRenderer {
         if let photo {
             // real satellite imagery under the arena (Apple Maps), edges blend into grass
             let sat=mesh(SCNPlane(width:132,height:132),.white,SCNVector3(50,-0.1,-50),world);sat.eulerAngles.x = -.pi/2
-            let m=SCNMaterial();m.lightingModel = .physicallyBased;m.diffuse.contents=photo;m.roughness.contents=0.92;m.metalness.contents=0.0;m.diffuse.mipFilter = .linear;m.diffuse.maxAnisotropy=8
+            let m=SCNMaterial();m.lightingModel = .physicallyBased;m.diffuse.contents=photo.cgImage;m.roughness.contents=0.92;m.metalness.contents=0.0;m.diffuse.mipFilter = .linear
             sat.geometry?.materials=[m]
         }
         let asphalt=liveTexture(0x3E4247,0x6A6E72,count:3500,seed:9)

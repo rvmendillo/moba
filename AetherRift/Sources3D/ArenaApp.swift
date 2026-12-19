@@ -89,7 +89,12 @@ struct ArenaRoot:View {
         let o=MKMapSnapshotter.Options()
         o.region=MKCoordinateRegion(center:CLLocationCoordinate2D(latitude:p.lat,longitude:p.lon),latitudinalMeters:p.span,longitudinalMeters:p.span)
         o.size=CGSize(width:1024,height:1024);o.scale=2;o.mapType = .satellite;o.pointOfInterestFilter = .excludingAll;o.showsBuildings=false
-        return await withCheckedContinuation{cont in MKMapSnapshotter(options:o).start{snap,_ in cont.resume(returning:snap?.image)}}
+        return await withCheckedContinuation{cont in MKMapSnapshotter(options:o).start{snap,_ in
+            guard let img=snap?.image else {cont.resume(returning:nil);return}
+            // re-encode as plain 8-bit sRGB so SceneKit/Metal accepts it as a texture
+            let f=UIGraphicsImageRendererFormat();f.scale=1;f.opaque=true;f.preferredRange = .standard
+            let px=CGSize(width:2048,height:2048)
+            cont.resume(returning:UIGraphicsImageRenderer(size:px,format:f).image{_ in img.draw(in:CGRect(origin:.zero,size:px))})}}
     }
     func roleChip(_ r:Role?)->some View {Button{role=r}label:{Image(systemName:r?.icon ?? "square.grid.2x2.fill").font(.system(size:11)).frame(width:36,height:28).background(role==r ? gold.opacity(0.25):.white.opacity(0.04),in:RoundedRectangle(cornerRadius:5)).foregroundColor(role==r ? gold:.white.opacity(0.55))}.buttonStyle(.plain)}
 }
