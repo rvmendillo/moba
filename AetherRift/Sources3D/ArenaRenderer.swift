@@ -12,13 +12,13 @@ final class ArenaRenderer {
     static let gold=UIColor(rgb:0xD4B578);static let blue=UIColor(rgb:0x50CEFA);static let red=UIColor(rgb:0xF17980)
     init(preview:Bool=false){
         scene.rootNode.addChildNode(world);scene.rootNode.addChildNode(actors);scene.rootNode.addChildNode(fxRoot);scene.rootNode.addChildNode(aimRoot)
-        scene.background.contents=auroraSky();scene.fogColor=UIColor(rgb:0xC9DCF2);scene.fogStartDistance=48;scene.fogEndDistance=120
-        camera.camera=SCNCamera();camera.camera?.fieldOfView=40;camera.camera?.zNear=0.3;camera.camera?.zFar=180;camera.camera?.wantsHDR=true;camera.camera?.bloomIntensity=0.45;camera.camera?.bloomThreshold=0.85;camera.camera?.bloomBlurRadius=10;camera.camera?.exposureOffset = -0.2;camera.camera?.saturation=1.18;camera.camera?.contrast=0.08;camera.camera?.vignettingIntensity=0.35;camera.camera?.vignettingPower=0.7;scene.rootNode.addChildNode(camera)
+        scene.background.contents=auroraSky();scene.fogColor=UIColor(rgb:0x7F9CC9);scene.fogStartDistance=55;scene.fogEndDistance=140
+        camera.camera=SCNCamera();camera.camera?.fieldOfView=40;camera.camera?.zNear=0.3;camera.camera?.zFar=180;camera.camera?.wantsHDR=true;camera.camera?.bloomIntensity=0.45;camera.camera?.bloomThreshold=0.85;camera.camera?.bloomBlurRadius=10;camera.camera?.exposureOffset = -0.45;camera.camera?.saturation=1.18;camera.camera?.contrast=0.08;camera.camera?.vignettingIntensity=0.35;camera.camera?.vignettingPower=0.7;scene.rootNode.addChildNode(camera)
         scene.lightingEnvironment.contents=environmentMap();scene.lightingEnvironment.intensity=0.85
         ambient.light=SCNLight();ambient.light?.type = .ambient;ambient.light?.color=UIColor(rgb:0xB8CFFF);ambient.light?.intensity=260;scene.rootNode.addChildNode(ambient)
         sun.light=SCNLight();sun.light?.type = .directional;sun.light?.color=UIColor(rgb:0xFFD9C2);sun.light?.intensity=1150;sun.light?.castsShadow=true;sun.light?.shadowMode = .deferred;sun.light?.shadowColor=UIColor.black.withAlphaComponent(0.35);sun.light?.shadowMapSize=CGSize(width:2048,height:2048);sun.light?.orthographicScale=60;sun.light?.maximumShadowDistance=70;sun.eulerAngles=SCNVector3(-Float.pi/3,-Float.pi/5,0);scene.rootNode.addChildNode(sun)
         sun.light?.intensity=1000;sun.light?.shadowRadius=4;sun.light?.shadowSampleCount=8;sun.light?.shadowColor=UIColor(rgb:0x3A4C8A).withAlphaComponent(0.45)
-        if !preview {addSnowfall();buildTerrain();pet=makePet();actors.addChildNode(pet);let marker=ring(1.05,color:Self.gold,parent:fxRoot);marker.name="targetRing";marker.isHidden=true;targetRing=marker}
+        if !preview {if Self.liveMap {scene.background.contents=liveSky();scene.fogColor=UIColor(rgb:0xCFE0EC);scene.fogStartDistance=70;scene.fogEndDistance=160;camera.camera?.bloomIntensity=0.15;camera.camera?.saturation=1.05;sun.light?.color=UIColor(rgb:0xFFF4E2);buildLiveMapTerrain()}else{addSnowfall();buildTerrain()};pet=makePet();actors.addChildNode(pet);let marker=ring(1.05,color:Self.gold,parent:fxRoot);marker.name="targetRing";marker.isHidden=true;targetRing=marker}
     }
     func material(_ color:UIColor,metal:CGFloat=0,rough:CGFloat=0.8,glow:Bool=false)->SCNMaterial {
         let m=SCNMaterial();m.diffuse.contents=color;m.lightingModel = .physicallyBased;m.metalness.contents=metal;m.roughness.contents=rough;m.shaderModifiers=[.surface:Self.rimShader]
@@ -61,7 +61,7 @@ final class ArenaRenderer {
             _=cylinder(u.kind == .core ? 1.8:0.7,2.4,UIColor(rgb:0x526E75),SCNVector3(0,1.55,0),root)
             for side in [-1.0,1.0] {_=box(0.35,2.5,0.45,Self.gold,SCNVector3(Float(side)*0.68,1.55,0),root,metal:0.6)}
             let crystal=jewel(u.kind == .core ? 1.45:0.70,color:color,at:SCNVector3(0,u.kind == .core ? 4.0:3.3,0),in:root);crystal.name="crystal"
-            let range=ring(u.range,color:color.withAlphaComponent(0.5),parent:root);range.name="dangerRange";range.isHidden=true
+            let range=ring(u.range,color:color.withAlphaComponent(0.35),parent:root,height:0.06);range.name="dangerRange";range.isHidden=true
             for i in 0..<4 {let a=Float(i) * .pi/2;let buttress=mesh(sculpt([(0,0.28,0.32),(0.5,0.24,0.28),(2.0,0.13,0.17)],sides:6),stone,SCNVector3(cos(a)*1.0,0,sin(a)*1.0),root);buttress.eulerAngles.y = -a}
             let orbit=ring(u.kind == .core ? 1.9:0.95,color:Self.gold,parent:root,height:u.kind == .core ? 3.4:2.95);orbit.opacity=0.6
         }else if u.neutral || u.kind == .summoned {

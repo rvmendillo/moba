@@ -48,7 +48,11 @@ jobs:
           xcrun simctl launch "$DEVICE" com.rvmendillo.AetherRift
           sleep 3
           xcrun simctl io "$DEVICE" screenshot AetherRift-Heroes.png
-          sips -r -90 AetherRift-Battle.png AetherRift-Heroes.png >/dev/null
+          xcrun simctl terminate "$DEVICE" com.rvmendillo.AetherRift || true
+          xcrun simctl launch "$DEVICE" com.rvmendillo.AetherRift --smoke-battle --live-map
+          sleep 4
+          xcrun simctl io "$DEVICE" screenshot AetherRift-LiveMap.png
+          sips -r -90 AetherRift-Battle.png AetherRift-Heroes.png AetherRift-LiveMap.png >/dev/null
           if rg -i 'failed to compile.*shader|shader.*compilation.*failed|error:.*shader' simulator.log; then exit 1; fi
       - name: Upload playable build and previews
         uses: actions/upload-artifact@v4
@@ -58,6 +62,7 @@ jobs:
             AetherRift-3D-5v5-unsigned.ipa
             AetherRift-Battle.png
             AetherRift-Heroes.png
+            AetherRift-LiveMap.png
             simulation.log
           if-no-files-found: error
       - name: Upload diagnostics
