@@ -171,11 +171,11 @@ extension ArenaRenderer {
     func buildEnchantedTerrain(){
         let grass=surfaceTexture(stone:false),stone=surfaceTexture(stone:true),batch=SCNNode()
         let ground=mesh(SCNPlane(width:260,height:260),.white,SCNVector3(50,-0.14,-50),world);ground.eulerAngles.x = -.pi/2
-        ground.geometry?.firstMaterial?.diffuse.contents=grass;ground.geometry?.firstMaterial?.diffuse.wrapS = .repeat;ground.geometry?.firstMaterial?.diffuse.wrapT = .repeat;ground.geometry?.firstMaterial?.diffuse.contentsTransform=SCNMatrix4MakeScale(28,28,1)
+        if let gm=ground.geometry?.firstMaterial {SurfaceLibrary.shared.apply(.snow,to:gm,tiles:30);gm.shaderModifiers=nil};_=grass
         for path in Battlefield.lanes {for (a,b) in zip(path,path.dropFirst()) {
             let verge=line(a,b,width:7.1,color:UIColor(rgb:0xC9D8EC),parent:batch,height:-0.07);verge.geometry?.firstMaterial?.roughness.contents=1
             let road=line(a,b,width:5.2,color:.white,parent:batch,height:-0.015),m=road.geometry!.firstMaterial!
-            m.diffuse.contents=stone;m.diffuse.wrapS = .repeat;m.diffuse.wrapT = .repeat;m.diffuse.contentsTransform=SCNMatrix4MakeScale(1,Float(a.distance(b)/6),1);m.roughness.contents=0.92
+            SurfaceLibrary.shared.apply(.cobble,to:m,tiles:1);for p in [m.diffuse,m.normal,m.roughness] as [SCNMaterialProperty]{p.contentsTransform=SCNMatrix4MakeScale(1,Float(a.distance(b)/5.2),1)};_=stone
             let d=(b-a).normalized,side=V2(-d.y,d.x)
             for j in 0..<max(1,Int(a.distance(b)/2.0)) {let p=a+d*(Double(j)*2)
                 for sign in [-1.0,1.0]{let q=p+side*(2.8*sign);let n=box(0.32,0.14,1.6,UIColor(rgb:j%2==0 ? 0xAFC0DA:0x9AADCB),SCNVector3(Float(q.x),0.03,Float(-q.y)),batch,bevel:0.07);n.eulerAngles.y=Float(atan2(d.x,-d.y))}
@@ -185,7 +185,7 @@ extension ArenaRenderer {
         let waterGeo=SCNPlane(width:7,height:158);waterGeo.widthSegmentCount=8;waterGeo.heightSegmentCount=90
         // The 0.067-unit wave amplitude must remain above the riverbed and below the bridge deck.
         let water=mesh(waterGeo,UIColor(rgb:0x7FC8EC),SCNVector3(50,0.14,-50),world,metal:0.22);water.eulerAngles=SCNVector3(-Float.pi/2,Float.pi/4,0)
-        waterGeo.firstMaterial?.roughness.contents=0.08;waterGeo.firstMaterial?.metalness.contents=0.35;waterGeo.firstMaterial?.emission.contents=UIColor(rgb:0x2A6FA0);waterGeo.firstMaterial?.emission.intensity=0.35
+        if let wm=waterGeo.firstMaterial{SurfaceLibrary.shared.apply(.ice,to:wm,tiles:6)};waterGeo.firstMaterial?.roughness.contents=0.08;waterGeo.firstMaterial?.metalness.contents=0.35;waterGeo.firstMaterial?.emission.contents=UIColor(rgb:0x2A6FA0);waterGeo.firstMaterial?.emission.intensity=0.35
         waterGeo.shaderModifiers=[.geometry:"_geometry.position.z += sin(_geometry.position.y * 0.75 + u_time * 1.1) * 0.045 + cos(_geometry.position.x * 1.8 + u_time) * 0.022;",.surface:"float ripple = sin(_surface.diffuseTexcoord.y * 320.0 + u_time * 1.6 + sin(_surface.diffuseTexcoord.x * 23.0)) * 0.035; _surface.diffuse.rgb += float3(ripple, ripple * 1.5, ripple * 1.7);"]
         for p in [V2(12,88),V2(50,50),V2(88,12)] {
             let bridge=SCNNode();bridge.position=SCNVector3(Float(p.x),0,Float(-p.y));bridge.eulerAngles.y = -.pi/4;batch.addChildNode(bridge)
@@ -195,7 +195,7 @@ extension ArenaRenderer {
         }
         for (i,rock) in Battlefield.rocks.enumerated(){for j in 0..<3 {
             let r=Float(rock.radius)*Float(j==0 ? 0.72:0.52),h=r*1.22
-            let n=mesh(sculpt([(0,r*0.75,r*0.83),(h*0.23,r,r*0.9),(h*0.68,r*0.90,r*0.67),(h,r*0.30,r*0.29)],sides:7),UIColor(rgb:(i+j)%2==0 ? 0x7D8FB0:0x98A8C6),SCNVector3(Float(rock.position.x)+Float(j-1)*1.25,0,Float(-rock.position.y)+Float(j%2)*0.7),batch);n.eulerAngles.y=Float(i+j)*1.37
+            let n=mesh(sculpt([(0,r*0.75,r*0.83),(h*0.23,r,r*0.9),(h*0.68,r*0.90,r*0.67),(h,r*0.30,r*0.29)],sides:7),UIColor(rgb:(i+j)%2==0 ? 0x7D8FB0:0x98A8C6),SCNVector3(Float(rock.position.x)+Float(j-1)*1.25,0,Float(-rock.position.y)+Float(j%2)*0.7),batch);n.eulerAngles.y=Float(i+j)*1.37;if let rm=n.geometry?.firstMaterial{SurfaceLibrary.shared.apply(.rock,to:rm,tiles:2)}
             _=sphere(CGFloat(r*0.48),UIColor(rgb:0xF4F8FF),SCNVector3(0,h*0.84,0),n,scale:SCNVector3(1.2,0.20,0.9))
         }}
         for (i,p) in Battlefield.brush.enumerated(){
@@ -220,6 +220,7 @@ extension ArenaRenderer {
             _=cylinder(5.5,0.15,UIColor(rgb:0xBCC8EA),SCNVector3Zero,root);_=ring(5.1,color:Self.gold.withAlphaComponent(0.4),parent:root,height:0.15)
             for j in 0..<8 {let a=Double(j) * .pi/4;let n=mesh(sculpt([(0,0.55,0.50),(1.9,0.4,0.35),(2.2,0.3,0.26)],sides:6),UIColor(rgb:0xDDE8F6),SCNVector3(Float(cos(a)*5.5),0,Float(sin(a)*5.5)),root);_=jewel(0.22,color:Self.blue,at:SCNVector3(0,2.45,0),in:n)}
         }
+        addWorldDetail(batch)
         mergeStaticMaterials(batch);world.addChildNode(batch.flattenedClone())
     }
     static let rimShader = """
@@ -251,6 +252,31 @@ extension ArenaRenderer {
         let sparkle=SCNParticleSystem();sparkle.birthRate=highQuality ? 60:20;sparkle.particleLifeSpan=2.4;sparkle.particleSize=0.09;sparkle.particleImage=flake
         sparkle.particleColor=UIColor(rgb:0xBFF6FF);sparkle.blendMode = .additive;sparkle.emitterShape=SCNBox(width:50,height:6,length:40,chamferRadius:0);sparkle.particleVelocity=0.3
         sparkle.particleIntensity=2.5;let s2=SCNNode();s2.position=SCNVector3(0,-12,-16);s2.addParticleSystem(sparkle);camera.addChildNode(s2)
+    }
+    func addWorldDetail(_ batch:SCNNode){
+        // lanterns along lanes with warm emissive glass
+        for path in Battlefield.lanes {for (a,b) in zip(path,path.dropFirst()) {
+            let d=(b-a).normalized,side=V2(-d.y,d.x);var t=3.0
+            while t<a.distance(b) {let p=a+d*t+side*3.6;let post=cylinder(0.07,2.2,UIColor(rgb:0x2B2F38),SCNVector3(Float(p.x),1.1,Float(-p.y)),batch)
+                _=box(0.32,0.38,0.32,UIColor(rgb:0x2B2F38),SCNVector3(0,1.25,0),post,bevel:0.04,metal:0.7)
+                let glass=sphere(0.13,UIColor(rgb:0xFFC27A),SCNVector3(0,1.25,0),post,glow:true);glass.geometry?.firstMaterial?.emission.intensity=2.2
+                t+=13}
+        }}
+        // ancient ruins and ice spires scattered through the jungle
+        for i in 0..<28 {
+            let p=V2(Double((i*53+17)%100),Double((i*31+43)%100))
+            if Battlefield.lanes.contains(where:{path in zip(path,path.dropFirst()).contains{segmentDistance(p,$0,$1)<6}}) || abs(p.x+p.y-100)<9 || Battlefield.bases.contains(where:{$0.distance(p)<12}) {continue}
+            let root=SCNNode();root.position=SCNVector3(Float(p.x),0,Float(-p.y));root.eulerAngles.y=Float(i)*0.9;batch.addChildNode(root)
+            if i%2==0 {
+                let col=mesh(sculpt([(0,0.55,0.55),(0.3,0.45,0.45),(2.6+Float(i%3)*0.7,0.42,0.42),(2.9+Float(i%3)*0.7,0.5,0.5)],sides:10),UIColor(rgb:0xC9CFD8),SCNVector3Zero,root)
+                if let cm=col.geometry?.firstMaterial{SurfaceLibrary.shared.apply(.rock,to:cm,tiles:1)}
+                let fallen=mesh(sculpt([(0,0.45,0.45),(2.2,0.42,0.42)],sides:10),UIColor(rgb:0xB8C0CC),SCNVector3(1.4,0.4,0.3),root);fallen.eulerAngles.z = .pi/2.2
+                if let fm=fallen.geometry?.firstMaterial{SurfaceLibrary.shared.apply(.rock,to:fm,tiles:1)}
+                _=sphere(0.6,UIColor(rgb:0xF4F8FF),SCNVector3(0,3.1+Float(i%3)*0.7,0),root,scale:SCNVector3(1,0.3,1))
+            } else {
+                for k in 0..<4 {let c=jewel(0.3+CGFloat(k)*0.12,color:UIColor(rgb:k%2==0 ? 0x9FE4FF:0xC7B5FF),at:SCNVector3(Float(k)*0.4-0.6,0.9+Float(k)*0.35,Float(k%2)*0.5),in:root);c.scale=SCNVector3(0.7,2.4,0.7);c.eulerAngles.z=Float(k)*0.15-0.2}
+            }
+        }
     }
     func mergeStaticMaterials(_ root:SCNNode){
         var cache:[String:SCNMaterial]=[:]
