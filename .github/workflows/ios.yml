@@ -3,6 +3,7 @@ name: Build iOS app (IPA)
 on:
   push:
     branches: [main, 'claude/**']
+    paths-ignore: ['AetherRift/**', '.github/workflows/aether-rift-ipa.yml']
   workflow_dispatch:
 
 jobs:
