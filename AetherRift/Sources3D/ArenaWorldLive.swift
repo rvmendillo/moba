@@ -5,6 +5,11 @@ import UIKit
 /// like a 3D satellite map. Gameplay layout (lanes, river, walls, brush) is unchanged.
 extension ArenaRenderer {
     static var liveMap = false
+    static var livePhoto:UIImage?
+    static let livePlaces:[(name:String,lat:Double,lon:Double,span:Double)] = [
+        ("Manila · Rizal Park",14.5826,120.9787,900),("Tokyo · Shibuya",35.6595,139.7005,800),
+        ("New York · Central Park",40.7794,-73.9632,1100),("Paris · Champ de Mars",48.8556,2.2986,900),
+        ("Dubai · Downtown",25.1972,55.2744,1000),("Sydney · Opera House",-33.8572,151.2153,900)]
 
     func liveSky()->UIImage {
         let format=UIGraphicsImageRendererFormat();format.scale=1
@@ -45,12 +50,19 @@ extension ArenaRenderer {
         // park grass ground
         let ground=mesh(SCNPlane(width:260,height:260),.white,SCNVector3(50,-0.14,-50),world);ground.eulerAngles.x = -.pi/2
         ground.geometry?.materials=[texturedMaterial(liveTexture(0x5E8A45,0x8CB060,count:5000,seed:3),repeatX:40,repeatY:40,rough:0.95)]
+        let photo=Self.livePhoto
+        if let photo {
+            // real satellite imagery under the arena (Apple Maps), edges blend into grass
+            let sat=mesh(SCNPlane(width:132,height:132),.white,SCNVector3(50,-0.1,-50),world);sat.eulerAngles.x = -.pi/2
+            let m=SCNMaterial();m.lightingModel = .physicallyBased;m.diffuse.contents=photo;m.roughness.contents=0.92;m.metalness.contents=0.0;m.diffuse.mipFilter = .linear;m.diffuse.maxAnisotropy=8
+            sat.geometry?.materials=[m]
+        }
         let asphalt=liveTexture(0x3E4247,0x6A6E72,count:3500,seed:9)
         // roads with sidewalks and dashed center lines
         for path in Battlefield.lanes {for (a,b) in zip(path,path.dropFirst()) {
             _=line(a,b,width:8.2,color:UIColor(rgb:0xB9B4AA),parent:batch,height:-0.06)
             let road=line(a,b,width:6.2,color:.white,parent:batch,height:-0.02)
-            road.geometry?.materials=[texturedMaterial(asphalt,repeatX:2,repeatY:Float(a.distance(b)/4),rough:0.85)]
+            road.geometry?.materials=[texturedMaterial(asphalt,repeatX:2,repeatY:Float(a.distance(b)/4),rough:0.85)];if photo != nil {road.geometry?.firstMaterial?.transparency=0.45}
             let d=(b-a).normalized;var t=1.0
             while t<a.distance(b)-1 {let p=a+d*t;_=line(p,p+d*1.4,width:0.16,color:UIColor(rgb:0xF2D36B),parent:batch,height:0.0);t+=3.2}
         }}
@@ -63,7 +75,7 @@ extension ArenaRenderer {
             for side:Float in [-1,1]{_=box(0.2,0.6,10,UIColor(rgb:0xC8C8C4),SCNVector3(side*3.1,0.6,0),br,bevel:0.03)}}
         // city blocks on wall positions
         let walls=[0x8E9AA8,0xB7A58C,0x9C8F84,0xA6B2B8,0xC9BFAE] as [UInt32]
-        for (i,rock) in Battlefield.rocks.enumerated() {
+        for (i,rock) in Battlefield.rocks.enumerated() where photo == nil {
             for j in 0..<3 {
                 let r=rock.radius*(j==0 ? 0.75:0.5);let h=CGFloat(4+((i*5+j*3)%7)*2)
                 let p=SCNVector3(Float(rock.position.x)+Float(j-1)*1.5,Float(h/2),Float(-rock.position.y)+Float(j%2)*0.8)
@@ -85,7 +97,7 @@ extension ArenaRenderer {
                 let q=a+d*t+side*5.0
                 _=cylinder(0.12,1.6,UIColor(rgb:0x5A4632),SCNVector3(Float(q.x),0.8,Float(-q.y)),batch)
                 _=sphere(1.0,UIColor(rgb:0x467A38),SCNVector3(Float(q.x),2.2,Float(-q.y)),batch,scale:SCNVector3(1,0.9,1))
-                if n%3==0 {let c=a+d*(t+2)+side*(-4.1);let car=box(1.1,0.55,2.2,UIColor(rgb:cars[n%cars.count]),SCNVector3(Float(c.x),0.3,Float(-c.y)),batch,bevel:0.18,metal:0.6);car.eulerAngles.y=Float(atan2(d.x,-d.y))
+                if n%3==0 && photo == nil {let c=a+d*(t+2)+side*(-4.1);let car=box(1.1,0.55,2.2,UIColor(rgb:cars[n%cars.count]),SCNVector3(Float(c.x),0.3,Float(-c.y)),batch,bevel:0.18,metal:0.6);car.eulerAngles.y=Float(atan2(d.x,-d.y))
                     _=box(0.9,0.4,1.1,UIColor(rgb:0x22303D),SCNVector3(0,0.42,-0.1),car,bevel:0.12,metal:0.3)}
                 n+=1;t+=8
             }

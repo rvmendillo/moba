@@ -1,6 +1,7 @@
 import SwiftUI
 import SceneKit
 import UIKit
+import MapKit
 
 @main struct AetherRiftApp:App {var body:some Scene {WindowGroup {ArenaRoot().preferredColorScheme(.dark)}}}
 @MainActor final class BattleSession:NSObject,ObservableObject {
@@ -36,7 +37,7 @@ private let gold=Color(red:0.86,green:0.72,blue:0.45)
 private let cyan=Color(red:0.32,green:0.81,blue:0.96)
 extension View {func panel()->some View{self.background(ink.opacity(0.94),in:RoundedRectangle(cornerRadius:12)).overlay(RoundedRectangle(cornerRadius:12).stroke(gold.opacity(0.27),lineWidth:1))}}
 struct ArenaRoot:View {
-    @State var hero=4;@State var role:Role?;@State var difficulty:Difficulty = .standard;@State var spell:BattleSpell = .flicker;@State var practice=false;@State var liveMap=false;@State var match:BattleSession?;@State var help=false;@State var loading=false
+    @State var hero=4;@State var role:Role?;@State var difficulty:Difficulty = .standard;@State var spell:BattleSpell = .flicker;@State var practice=false;@State var liveMap=false;@State var place=0;@State var match:BattleSession?;@State var help=false;@State var loading=false
     var body:some View{
         ZStack {ink.ignoresSafeArea();if let session=match {ArenaMatch(session:session){session.stop();match=nil}}
             else if loading {VStack(spacing:16){ProgressView().tint(cyan).scaleEffect(1.4);Text("PREPARING THE RIFT").font(.system(size:18,weight:.black,design:.serif)).tracking(3);Text("Building terrain, lighting and hero models…").font(.caption).foregroundColor(.secondary)}.accessibilityIdentifier("battle-loading")}
@@ -62,6 +63,7 @@ struct ArenaRoot:View {
                             ForEach(0..<3){i in let a=Roster.heroes[hero].abilities[i];HStack(alignment:.top,spacing:7){Image(systemName:a.icon).frame(width:22).foregroundColor(gold);VStack(alignment:.leading,spacing:2){Text(a.name).font(.system(size:10,weight:.bold));Text(a.detail).font(.system(size:8)).foregroundColor(.white.opacity(0.5))}}}
                             HStack{Text("AI").font(.system(size:9,weight:.bold));Picker("Difficulty",selection:$difficulty){ForEach(Difficulty.allCases,id:\.self){Text($0.rawValue).tag($0)}}.tint(gold);Spacer();Toggle("Practice",isOn:$practice).font(.system(size:9)).toggleStyle(.switch).scaleEffect(0.8)}
                             Picker("Map",selection:$liveMap){Text("Frozen Rift").tag(false);Text("Live Map").tag(true)}.pickerStyle(.segmented).accessibilityIdentifier("mapTheme")
+                            if liveMap {Picker("Place",selection:$place){ForEach(0..<ArenaRenderer.livePlaces.count,id:\.self){Text(ArenaRenderer.livePlaces[$0].name).tag($0)}}.pickerStyle(.menu).tint(gold).font(.system(size:9))}
                             HStack(spacing:5){ForEach(BattleSpell.allCases,id:\.self){item in Button{spell=item}label:{VStack(spacing:3){Image(systemName:item.icon);Text(item.rawValue).font(.system(size:7))}.frame(width:56,height:38).foregroundColor(spell==item ? gold:.white.opacity(0.5)).background(.white.opacity(spell==item ? 0.10:0.03),in:RoundedRectangle(cornerRadius:6))}.buttonStyle(.plain)}}
                             Button{beginMatch()}label:{HStack{Text("ENTER THE RIFT").tracking(1.2);Image(systemName:"arrow.right")}.font(.system(size:12,weight:.black)).frame(maxWidth:.infinity).frame(height:43).background(LinearGradient(colors:[gold,Color(red:0.65,green:0.46,blue:0.23)],startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:8)).foregroundColor(ink)}.buttonStyle(.plain).accessibilityIdentifier("start-match")
                         }.frame(width:255).padding(.trailing,40)
@@ -73,14 +75,21 @@ struct ArenaRoot:View {
     }
     func beginMatch(){
         guard !loading else{return};loading=true
-        let choice=hero,ai=difficulty,battleSpell=spell,isPractice=practice;ArenaRenderer.liveMap=liveMap || ProcessInfo.processInfo.arguments.contains("--live-map")
+        let choice=hero,ai=difficulty,battleSpell=spell,isPractice=practice;ArenaRenderer.liveMap=liveMap || ProcessInfo.processInfo.arguments.contains("--live-map");let placeIndex=place
         Task { @MainActor in
             // Build an unpublished scene off the UI thread. It is only used by the
             // main actor after construction finishes, so no scene nodes are shared
             // with a running renderer while being mutated.
+            ArenaRenderer.livePhoto=ArenaRenderer.liveMap ? await satelliteSnapshot(ArenaRenderer.livePlaces[placeIndex]) : nil
             let renderer=await Task.detached(priority:.userInitiated){ArenaRenderer()}.value
             match=BattleSession(hero:choice,difficulty:ai,spell:battleSpell,practice:isPractice,renderer:renderer);loading=false
         }
+    }
+    func satelliteSnapshot(_ p:(name:String,lat:Double,lon:Double,span:Double)) async -> UIImage? {
+        let o=MKMapSnapshotter.Options()
+        o.region=MKCoordinateRegion(center:CLLocationCoordinate2D(latitude:p.lat,longitude:p.lon),latitudinalMeters:p.span,longitudinalMeters:p.span)
+        o.size=CGSize(width:1024,height:1024);o.scale=2;o.mapType = .satellite;o.pointOfInterestFilter = .excludingAll;o.showsBuildings=false
+        return await withCheckedContinuation{cont in MKMapSnapshotter(options:o).start{snap,_ in cont.resume(returning:snap?.image)}}
     }
     func roleChip(_ r:Role?)->some View {Button{role=r}label:{Image(systemName:r?.icon ?? "square.grid.2x2.fill").font(.system(size:11)).frame(width:36,height:28).background(role==r ? gold.opacity(0.25):.white.opacity(0.04),in:RoundedRectangle(cornerRadius:5)).foregroundColor(role==r ? gold:.white.opacity(0.55))}.buttonStyle(.plain)}
 }
